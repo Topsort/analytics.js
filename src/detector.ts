@@ -46,15 +46,64 @@ function getUserId(): string {
   return newUserId;
 }
 
+const COOKIE_MAX_AGE = 31536000;
+let domainResolved = false;
+let resolvedDomain: string | undefined;
+
+function cookieName(): string {
+  return window.TS.cookieName || "tsuid";
+}
+
+// Broadest domain the browser accepts (site.com for shop.site.com), found the way Google Analytics
+// does it: try each candidate from the broadest down and keep the first one a probe cookie sticks
+// to. The probe has its own name so a legacy cookie with the same value cannot fake a match.
+function getCookieDomain(): string | undefined {
+  if (window.TS.cookieDomain) {
+    return window.TS.cookieDomain;
+  }
+  if (domainResolved) {
+    return resolvedDomain;
+  }
+  domainResolved = true;
+  const host = window.location.hostname;
+  if (/^[\d.]+$|:/.test(host)) {
+    return undefined;
+  }
+  const parts = host.split(".");
+  for (let i = parts.length - 2; i >= 0; i--) {
+    const domain = parts.slice(i).join(".");
+    const probe = `_tsp=1;path=/;domain=${domain}`;
+    document.cookie = probe;
+    if (/(^|;)\s*_tsp=1/.test(document.cookie)) {
+      document.cookie = `${probe};max-age=0`;
+      resolvedDomain = domain;
+      return domain;
+    }
+  }
+  return undefined;
+}
+
+function writeUserIdCookie(value: string, maxAge: number): void {
+  const domain = getCookieDomain();
+  document.cookie = `${cookieName()}=${value};max-age=${maxAge};path=/;SameSite=Lax${domain ? `;domain=${domain}` : ""}`;
+}
+
+// Older versions wrote a host-only cookie scoped to the page's folder. A cookie written without
+// path or domain targets exactly that cookie for the current folder.
+function clearLegacyUserIdCookie(): void {
+  document.cookie = `${cookieName()}=;max-age=0`;
+}
+
 function setUserIdCookie(id: string): void {
-  const cookieName = window.TS.cookieName || "tsuid";
   globalUserId = id;
-  document.cookie = `${cookieName}=${id};max-age=31536000`;
+  clearLegacyUserIdCookie();
+  writeUserIdCookie(id, COOKIE_MAX_AGE);
 }
 
 function resetUserId(): string {
   globalUserId = undefined;
-  document.cookie = "tsuid=";
+  clearLegacyUserIdCookie();
+  writeUserIdCookie("", 0);
   return getUserId();
 }
 
@@ -63,14 +112,20 @@ if (typeof window.TS.getUserId !== "function") {
   window.TS.getUserId = getUserId;
 }
 window.TS.resetUserId = resetUserId;
+
+// Rewrite whatever id this page sees with the site-wide path and domain. This also refreshes the
+// expiry on every page load.
+const existingUserId = getUserIdCookie();
+if (existingUserId) {
+  setUserIdCookie(existingUserId);
+}
 // Lets @topsort/banners know a bid can go into the DOM as soon as its auction
 // resolves, because visibility is gated here.
 window.TS.gatedImpressions = true;
 
 // Based on https://stackoverflow.com/a/25490531/1413687
 function getUserIdCookie(): string | undefined {
-  const cookieName = window.TS.cookieName || "tsuid";
-  const regex = new RegExp(`(^|;)\\s*${cookieName}\\s*=\\s*([^;]+)`);
+  const regex = new RegExp(`(^|;)\\s*${cookieName()}\\s*=\\s*([^;]+)`);
   return regex.exec(document.cookie)?.pop();
 }
 

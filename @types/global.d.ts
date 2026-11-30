@@ -6,6 +6,7 @@ declare global {
       token?: string;
       url?: string;
       cookieName?: string;
+      cookieDomain?: string;
       getUserId?: () => string;
       resetUserId?: () => string;
       setUserId?: (id: string) => void;

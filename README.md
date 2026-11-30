@@ -85,6 +85,7 @@ The configuration is done via the global `window.TS` object, which must be set b
 * `token`: **(Required)** Your Topsort Marketplace API key, which starts with `TSE_`. Generate one for each of your environments (e.g., development, production) in the Topsort app, as described in [API key types](https://docs.topsort.com/en/api-reference/authentication/api-key-types#marketplace-api-key).
 * `url`: **(Optional)** The URL of the Topsort API. Defaults to `https://api.topsort.com`.
 * `cookieName`: **(Optional)** Name of the cookie that stores the user ID. Defaults to `tsuid`.
+* `cookieDomain`: **(Optional)** Domain of the user ID cookie. By default the library uses the broadest domain the browser accepts (for example `site.com` on `shop.site.com`), so every page and subdomain of the site shares one user ID. Set it to scope the cookie to a specific domain instead.
 * `getUserId`: **(Optional)** A function that returns your own user ID. See "Overriding User ID".
 
 The library also exposes `window.TS.setUserId(id)` and `window.TS.resetUserId()`, and dispatches a `topsort` DOM event (a `CustomEvent` whose `detail` is the event data) on the element for every event it queues.
@@ -205,6 +206,8 @@ window.TS = {
 This configuration needs to be set *before* the library is loaded or imported.
 
 To keep the library's cookie-based ID instead, you can call `window.TS.setUserId("<id>")` to store your own ID in the cookie (named `tsuid` unless you set `cookieName`). It applies to events created after the call. If you provide `getUserId`, the cookie and `setUserId` are not used for event IDs.
+
+The cookie is written with `path=/` and `SameSite=Lax` on the domain described under `cookieDomain`. It is refreshed on every page load, so it expires one year after the user's last visit. Cookies written by earlier versions, which were scoped to a single folder and host, are moved to the site-wide cookie the next time the library loads. `window.TS.resetUserId()` expires the cookie and creates a new ID.
 
 ### Deduplication and Delivery
 

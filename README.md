@@ -85,7 +85,7 @@ The configuration is done via the global `window.TS` object, which must be set b
 * `token`: **(Required)** Your Topsort Marketplace API key, which starts with `TSE_`. Generate one for each of your environments (e.g., development, production) in the Topsort app, as described in [API key types](https://docs.topsort.com/en/api-reference/authentication/api-key-types#marketplace-api-key).
 * `url`: **(Optional)** The URL of the Topsort API. Defaults to `https://api.topsort.com`.
 * `cookieName`: **(Optional)** Name of the cookie that stores the user ID. Defaults to `tsuid`.
-* `cookieDomain`: **(Optional)** Domain of the user ID cookie. By default the library uses the broadest domain the browser accepts (for example `site.com` on `shop.site.com`), so every page and subdomain of the site shares one user ID. Set it to scope the cookie to a specific domain instead. It must be the current host or one of its parent domains, otherwise it is ignored.
+* `cookieDomain`: **(Optional)** Domain of the user ID cookie. By default the library uses the broadest domain the browser accepts (for example `site.com` on `shop.site.com`), so every page and subdomain of the site shares one user ID. Set it to scope the cookie to a specific domain instead. On a page whose host it does not cover (it is neither that host nor one of its parent domains), the cookie is set on the current host only.
 * `getUserId`: **(Optional)** A function that returns your own user ID. See "Overriding User ID".
 
 The library also exposes `window.TS.setUserId(id)` and `window.TS.resetUserId()`, and dispatches a `topsort` DOM event (a `CustomEvent` whose `detail` is the event data) on the element for every event it queues.

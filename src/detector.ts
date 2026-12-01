@@ -58,12 +58,13 @@ function cookieName(): string {
 // does it: try each candidate from the broadest down and keep the first one a probe cookie sticks
 // to. The probe has its own name and a random value, so no other cookie can fake a match.
 // A cookieDomain override is used only when it covers the current host, since the browser would
-// silently reject the cookie otherwise.
+// silently reject the cookie otherwise. On a host it does not cover the cookie is host-only, so it
+// never reaches the host the override targets.
 function getCookieDomain(): string | undefined {
   const host = window.location.hostname;
   const override = window.TS.cookieDomain?.replace(/^\./, "");
-  if (override && (host === override || host.endsWith(`.${override}`))) {
-    return override;
+  if (override) {
+    return host === override || host.endsWith(`.${override}`) ? override : undefined;
   }
   if (domainResolved) {
     return resolvedDomain;

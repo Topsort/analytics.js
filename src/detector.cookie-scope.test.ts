@@ -140,12 +140,14 @@ describe("user id cookie scope", () => {
     }
   });
 
-  test("ignores a cookieDomain that does not cover the host", async () => {
-    await loadDetector({ cookieDomain: "other.com" });
+  test("writes a host-only cookie when cookieDomain does not cover the host", async () => {
+    // A tag scoped to a sibling host must not write a site-wide cookie that would reach that host.
+    await loadDetector({ cookieDomain: "www.example.com" });
     const id = window.TS.getUserId?.();
 
-    expect(writes.some((w) => w.includes("domain=other.com"))).toBe(false);
-    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
+    expect(writes.some((w) => w.startsWith("_ts_probe="))).toBe(false);
+    expect(writes.some((w) => w.includes("domain="))).toBe(false);
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax`);
     expect(countCookie("tsuid")).toBe(1);
   });
 

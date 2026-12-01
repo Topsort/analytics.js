@@ -13,8 +13,10 @@ const INTERSECTION_THRESHOLD = 0.5;
 const IMPRESSION_DWELL_MS = 1000;
 // How often to re-check elements that are in the viewport but not yet painted.
 const REVEAL_POLL_INTERVAL_MS = 200;
+// How long a clicked bid can be inherited by data-ts-resolved-bid="inherit" elements.
+const INHERITED_BID_TTL_MS = 30 * 60 * 1000;
 let seenEvents = new Set<string>();
-const bidStore = new BidStore("ts-b");
+const bidStore = new BidStore("ts-b", INHERITED_BID_TTL_MS);
 
 /**
  * Generate an id.
@@ -220,6 +222,10 @@ interface ProductEvent {
 }
 
 function logEvent(info: ProductEvent, node: Node) {
+  // An inherited event with no valid bid cannot be attributed, and the API rejects it.
+  if (info.additionalProduct && !info.bid) {
+    return;
+  }
   const id = getId(info);
   if (seenEvents.has(id)) {
     return;
@@ -284,7 +290,8 @@ function interactionHandler(event: Event): void {
   if (container && container instanceof HTMLElement) {
     const interactionEvent = getEvent("Click", container);
     logEvent(interactionEvent, container);
-    if (interactionEvent.bid) {
+    // Storing an inherited bid again would restart its expiry on every click.
+    if (interactionEvent.bid && container.dataset.tsResolvedBid !== "inherit") {
       bidStore.set(interactionEvent.bid);
     }
   }

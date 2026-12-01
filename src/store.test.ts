@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { LocalStorageStore, MemoryStore } from "./store";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { BidStore, LocalStorageStore, MemoryStore } from "./store";
 
 describe("LocalStorageStore", () => {
   test("get/set", () => {
@@ -35,5 +35,28 @@ describe("MemoryStore", () => {
     const s2 = new MemoryStore<number>();
     s1.set([3, 1, 4]);
     expect(s2.get()).toEqual([]);
+  });
+});
+
+describe("BidStore", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    window.sessionStorage.clear();
+  });
+
+  test("returns the bid until it expires", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const s = new BidStore("bid", 1000);
+    expect(s.get()).toBeUndefined();
+    s.set("b1");
+    vi.advanceTimersByTime(1000);
+    expect(s.get()).toBe("b1");
+    vi.advanceTimersByTime(1);
+    expect(s.get()).toBeUndefined();
+  });
+
+  test("treats a bid stored without a timestamp as expired", () => {
+    window.sessionStorage.setItem("bid", "legacy-bid");
+    expect(new BidStore("bid", 1000).get()).toBeUndefined();
   });
 });

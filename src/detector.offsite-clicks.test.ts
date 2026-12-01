@@ -11,8 +11,10 @@ vi.mock("@topsort/sdk", () => ({
 const LANDING_URL =
   "/producto/1000079-allegra-fexofenadina?utm_source=openai&utm_medium=paid&utm_campaign=c1&utm_content=a1&click_id=opp-123&externalCampaignId=ts-campaign-1";
 
-function productIdFromPath(): string | undefined {
-  return window.location.pathname.match(/^\/producto\/(\d+)/)?.[1];
+const LANDED_AT = Date.parse("2026-12-01T11:59:55Z");
+
+function productIdFromPath(url: URL): string | undefined {
+  return url.pathname.match(/^\/producto\/(\d+)/)?.[1];
 }
 
 function sentClicks(): Array<Record<string, unknown>> {
@@ -31,6 +33,7 @@ describe("offsite landing clicks", () => {
     vi.resetModules();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    vi.spyOn(performance, "timeOrigin", "get").mockReturnValue(LANDED_AT);
     reportEventMock.mockReset();
     reportEventMock.mockResolvedValue({ retry: false });
     localStorage.clear();
@@ -46,6 +49,7 @@ describe("offsite landing clicks", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     window.history.replaceState({}, "", "/");
   });
 
@@ -58,7 +62,7 @@ describe("offsite landing clicks", () => {
     expect(sentClicks()).toStrictEqual([
       {
         entity: { type: "product", id: "1000079" },
-        occurredAt: "2026-12-01T12:00:00.000Z",
+        occurredAt: "2026-12-01T11:59:55.000Z",
         opaqueUserId: "user-1",
         id: "openai-opp-123",
         channel: "offsite",
@@ -67,6 +71,23 @@ describe("offsite landing clicks", () => {
       },
     ]);
     expect(events).toMatchObject([{ type: "Click", channel: "offsite", id: "openai-opp-123" }]);
+  });
+
+  test("uses the document's landing URL when the library loads after a route change", async () => {
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { name: `https://www.farmatodo.com.co${LANDING_URL}` } as PerformanceEntry,
+    ]);
+    window.history.replaceState({}, "", "/carrito");
+
+    await loadDetector();
+
+    expect(sentClicks()).toMatchObject([
+      {
+        entity: { id: "1000079" },
+        occurredAt: "2026-12-01T11:59:55.000Z",
+        id: "openai-opp-123",
+      },
+    ]);
   });
 
   test("does nothing unless offsiteClicks is enabled", async () => {
@@ -89,7 +110,7 @@ describe("offsite landing clicks", () => {
     await vi.advanceTimersByTimeAsync(2000);
 
     expect(sentClicks()).toMatchObject([
-      { entity: { id: "1000079" }, occurredAt: "2026-12-01T12:00:00.000Z" },
+      { entity: { id: "1000079" }, occurredAt: "2026-12-01T11:59:55.000Z" },
     ]);
   });
 
@@ -117,7 +138,7 @@ describe("offsite landing clicks", () => {
   });
 
   test("sends a numeric product id as a string", async () => {
-    (window.TS as Record<string, unknown>).getLandingProductId = () => 1000079;
+    window.TS.getLandingProductId = () => 1000079;
 
     await loadDetector();
 

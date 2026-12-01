@@ -12,7 +12,7 @@ declare global {
       loaded?: boolean;
       gatedImpressions?: boolean;
       offsiteClicks?: boolean;
-      getLandingProductId?: () => string | undefined;
+      getLandingProductId?: (landingUrl: URL) => string | number | undefined;
     };
     testId?: string;
     MozMutationObserver: MutationObserver;

@@ -557,9 +557,24 @@ function mutationCallback(mutationsList: MutationRecord[]) {
   }
 }
 
-// Read when the script runs, before a client side router can rewrite the query string.
-const landing = window.TS.offsiteClicks ? parseOffsiteLanding(window.location.search) : undefined;
-const landedAt = Date.now();
+/**
+ * The URL the document was loaded with. Storefronts often load this library late, after a client
+ * side router may have rewritten the URL or moved to another route.
+ */
+function getLandingUrl(): URL | undefined {
+  try {
+    const navigation = window.performance?.getEntriesByType?.("navigation")[0];
+    return new URL(navigation?.name || window.location.href);
+  } catch {
+    return undefined;
+  }
+}
+
+const landingUrl = window.TS.offsiteClicks ? getLandingUrl() : undefined;
+const landing = landingUrl && parseOffsiteLanding(landingUrl.search);
+// Navigation start, so the click keeps the landing time even when this script loads later.
+const landedAt = Math.round(window.performance?.timeOrigin || Date.now());
+const loadedAt = Date.now();
 const LANDING_PRODUCT_POLL_MS = 250;
 const LANDING_PRODUCT_TIMEOUT_MS = 10000;
 
@@ -579,12 +594,12 @@ function readId(get: () => unknown): string | undefined {
 }
 
 /** Queues the offsite click once the page knows its product and user, waiting while it renders. */
-function reportOffsiteLanding(landing: OffsiteLanding): void {
-  const product = readId(() => window.TS.getLandingProductId?.());
+function reportOffsiteLanding(landing: OffsiteLanding, url: URL): void {
+  const product = readId(() => window.TS.getLandingProductId?.(url));
   const uid = product && readId(getEventUserId);
   if (!product || !uid) {
-    if (Date.now() - landedAt < LANDING_PRODUCT_TIMEOUT_MS) {
-      setTimeout(() => reportOffsiteLanding(landing), LANDING_PRODUCT_POLL_MS);
+    if (Date.now() - loadedAt < LANDING_PRODUCT_TIMEOUT_MS) {
+      setTimeout(() => reportOffsiteLanding(landing, url), LANDING_PRODUCT_POLL_MS);
     }
     return;
   }
@@ -596,7 +611,7 @@ function reportOffsiteLanding(landing: OffsiteLanding): void {
     type: "Click",
     product,
     t: landedAt,
-    page: getPage(),
+    page: `${url.pathname}${url.search}`,
     id: landing.id,
     uid,
     channel: "offsite",
@@ -654,8 +669,8 @@ function start() {
     // Send events a previous page stored but could not send before it unloaded.
     queue.drain();
   }
-  if (landing) {
-    reportOffsiteLanding(landing);
+  if (landing && landingUrl) {
+    reportOffsiteLanding(landing, landingUrl);
   }
 }
 

@@ -563,23 +563,32 @@ const landedAt = Date.now();
 const LANDING_PRODUCT_POLL_MS = 250;
 const LANDING_PRODUCT_TIMEOUT_MS = 10000;
 
-function getLandingProductId(): string | undefined {
+/**
+ * Calls a merchant callback that may run before the page is ready. The API takes string ids, so
+ * numbers are converted, and a throw, any other type or an empty value counts as not ready.
+ */
+function readId(get: () => unknown): string | undefined {
   try {
-    return window.TS.getLandingProductId?.() || undefined;
+    const raw = get();
+    const id =
+      typeof raw === "string" ? raw.trim() : Number.isFinite(raw) ? String(raw) : undefined;
+    return id || undefined;
   } catch {
     return undefined;
   }
 }
 
-/** Queues the offsite click once the page knows its product, waiting while it renders. */
+/** Queues the offsite click once the page knows its product and user, waiting while it renders. */
 function reportOffsiteLanding(landing: OffsiteLanding): void {
-  const product = getLandingProductId();
-  if (!product) {
+  const product = readId(() => window.TS.getLandingProductId?.());
+  const uid = product && readId(getEventUserId);
+  if (!product || !uid) {
     if (Date.now() - landedAt < LANDING_PRODUCT_TIMEOUT_MS) {
       setTimeout(() => reportOffsiteLanding(landing), LANDING_PRODUCT_POLL_MS);
     }
     return;
   }
+  // Claimed only once the click can be built, so a landing that was not queued is retried on reload.
   if (!claimLanding(landing.id)) {
     return;
   }
@@ -589,7 +598,7 @@ function reportOffsiteLanding(landing: OffsiteLanding): void {
     t: landedAt,
     page: getPage(),
     id: landing.id,
-    uid: getEventUserId(),
+    uid,
     channel: "offsite",
     externalCampaignId: landing.externalCampaignId,
     dspMetadata: landing.dspMetadata,

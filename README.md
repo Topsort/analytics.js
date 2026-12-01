@@ -237,7 +237,7 @@ window.TS = {
 Keep these points in mind:
 
 * The query string is read when the library loads, so load it before your router rewrites the URL.
-* If `getLandingProductId` returns nothing, the library asks again every 250 ms for up to 10 seconds, then gives up. The click keeps the landing time.
+* `getLandingProductId` can return a string or a number. While it, or your `getUserId`, returns nothing or throws, the library asks again every 250 ms for up to 10 seconds, then gives up until the next page load. The click keeps the landing time.
 * Purchases are attributed to the click only when they carry the same user ID, so use `getUserId` if your purchases are not sent by this library.
 * The click is sent with the ID `<utm_source>-<click_id>`, for example `openai-<oppref>`. The library remembers the last 50 landings in `localStorage`, so reloading the page or opening it again does not send the click twice.
 * The `topsort` DOM event for this click is dispatched on `document`, with `channel: "offsite"` in its `detail`.

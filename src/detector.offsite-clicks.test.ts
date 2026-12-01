@@ -116,6 +116,70 @@ describe("offsite landing clicks", () => {
     expect(sentClicks()).toHaveLength(0);
   });
 
+  test("sends a numeric product id as a string", async () => {
+    (window.TS as Record<string, unknown>).getLandingProductId = () => 1000079;
+
+    await loadDetector();
+
+    expect(sentClicks()).toMatchObject([{ entity: { type: "product", id: "1000079" } }]);
+  });
+
+  test("treats a blank or non-id product value as not ready", async () => {
+    let product: unknown = "  ";
+    (window.TS as Record<string, unknown>).getLandingProductId = () => product;
+
+    await loadDetector();
+    product = { id: 1 };
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentClicks()).toHaveLength(0);
+
+    product = " 1000079 ";
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentClicks()).toMatchObject([{ entity: { id: "1000079" } }]);
+  });
+
+  test("waits for getUserId and does not claim the landing before it is ready", async () => {
+    let uid: string | undefined;
+    window.TS.getUserId = () => {
+      if (uid === undefined) {
+        throw new Error("user not ready");
+      }
+      return uid;
+    };
+
+    await loadDetector();
+    expect(sentClicks()).toHaveLength(0);
+    expect(localStorage.getItem("ts-o")).toBeNull();
+
+    uid = "";
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentClicks()).toHaveLength(0);
+    expect(localStorage.getItem("ts-o")).toBeNull();
+
+    uid = "user-2";
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentClicks()).toMatchObject([{ opaqueUserId: "user-2", id: "openai-opp-123" }]);
+  });
+
+  test("retries on reload a landing that timed out without a user id", async () => {
+    window.TS.getUserId = () => "";
+
+    await loadDetector();
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(sentClicks()).toHaveLength(0);
+
+    vi.resetModules();
+    window.TS = {
+      token: "token",
+      offsiteClicks: true,
+      getUserId: () => "user-1",
+      getLandingProductId: productIdFromPath,
+    };
+    await loadDetector();
+
+    expect(sentClicks()).toMatchObject([{ opaqueUserId: "user-1" }]);
+  });
+
   test("does not send the same landing again after a reload", async () => {
     await loadDetector();
     expect(sentClicks()).toHaveLength(1);

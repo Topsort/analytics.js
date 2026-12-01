@@ -11,6 +11,8 @@ declare global {
       setUserId?: (id: string) => void;
       loaded?: boolean;
       gatedImpressions?: boolean;
+      offsiteClicks?: boolean;
+      getLandingProductId?: (landingUrl: URL) => string | number | undefined;
     };
     testId?: string;
     MozMutationObserver: MutationObserver;

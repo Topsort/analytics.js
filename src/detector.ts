@@ -1,5 +1,12 @@
-import { type Config, type Entity, TopsortClient, type Event as TopsortEvent } from "@topsort/sdk";
+import {
+  type Click,
+  type Config,
+  type Entity,
+  TopsortClient,
+  type Event as TopsortEvent,
+} from "@topsort/sdk";
 import { version } from "../package.json";
+import { claimLanding, type OffsiteLanding, parseOffsiteLanding } from "./offsite";
 import { type ProcessorResult, Queue } from "./queue";
 import { truncateSet } from "./set";
 import { BidStore } from "./store";
@@ -95,10 +102,20 @@ function getApiPayload(event: ProductEvent): TopsortEvent {
   }
   const t = new Date(event.t).toISOString();
   switch (eventType) {
-    case "Click":
-      return {
-        clicks: [
-          {
+    case "Click": {
+      // `dspMetadata` is not in the SDK's Click type yet, but the SDK sends the payload as is.
+      // Offsite clicks leave out `placement`, whose path would carry the ad's query string.
+      const click: Click & { dspMetadata?: Record<string, string> } = event.channel
+        ? {
+            entity,
+            occurredAt: t,
+            opaqueUserId: event.uid,
+            id: event.id,
+            channel: event.channel,
+            externalCampaignId: event.externalCampaignId,
+            dspMetadata: event.dspMetadata,
+          }
+        : {
             resolvedBidId: event.bid,
             entity,
             additionalAttribution,
@@ -106,9 +123,9 @@ function getApiPayload(event: ProductEvent): TopsortEvent {
             occurredAt: t,
             opaqueUserId: event.uid,
             id: event.id,
-          },
-        ],
-      };
+          };
+      return { clicks: [click] };
+    }
     case "Impression":
       return {
         impressions: [
@@ -217,6 +234,9 @@ interface ProductEvent {
   id: string;
   uid: string;
   items?: Purchase[];
+  channel?: "offsite";
+  externalCampaignId?: string;
+  dspMetadata?: Record<string, string>;
 }
 
 function logEvent(info: ProductEvent, node: Node) {
@@ -249,6 +269,10 @@ function getPage(): string {
   return `${location.pathname}${location.search}`;
 }
 
+function getEventUserId(): string {
+  return typeof window.TS.getUserId === "function" ? window.TS.getUserId() : getUserId();
+}
+
 function getEvent(type: EventType, node: HTMLElement): ProductEvent {
   // An empty attribute value is treated as absent, e.g. an organic product
   // whose template renders data-ts-resolved-bid="".
@@ -268,7 +292,7 @@ function getEvent(type: EventType, node: HTMLElement): ProductEvent {
     t: Date.now(),
     page: getPage(),
     id: generateId(),
-    uid: typeof window.TS.getUserId === "function" ? window.TS.getUserId() : getUserId(),
+    uid: getEventUserId(),
   };
   if (type === "Purchase") {
     event.items = JSON.parse(node.dataset.tsItems || "[]");
@@ -533,6 +557,71 @@ function mutationCallback(mutationsList: MutationRecord[]) {
   }
 }
 
+/**
+ * The URL the document was loaded with. Storefronts often load this library late, after a client
+ * side router may have rewritten the URL or moved to another route.
+ */
+function getLandingUrl(): URL | undefined {
+  try {
+    const navigation = window.performance?.getEntriesByType?.("navigation")[0];
+    return new URL(navigation?.name || window.location.href);
+  } catch {
+    return undefined;
+  }
+}
+
+const landingUrl = window.TS.offsiteClicks ? getLandingUrl() : undefined;
+const landing = landingUrl && parseOffsiteLanding(landingUrl.search);
+// Navigation start, so the click keeps the landing time even when this script loads later.
+const landedAt = Math.round(window.performance?.timeOrigin || Date.now());
+const loadedAt = Date.now();
+const LANDING_PRODUCT_POLL_MS = 250;
+const LANDING_PRODUCT_TIMEOUT_MS = 10000;
+
+/**
+ * Calls a merchant callback that may run before the page is ready. The API takes string ids, so
+ * numbers are converted, and a throw, any other type or an empty value counts as not ready.
+ */
+function readId(get: () => unknown): string | undefined {
+  try {
+    const raw = get();
+    const id =
+      typeof raw === "string" ? raw.trim() : Number.isFinite(raw) ? String(raw) : undefined;
+    return id || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Queues the offsite click once the page knows its product and user, waiting while it renders. */
+function reportOffsiteLanding(landing: OffsiteLanding, url: URL): void {
+  const product = readId(() => window.TS.getLandingProductId?.(url));
+  const uid = product && readId(getEventUserId);
+  if (!product || !uid) {
+    if (Date.now() - loadedAt < LANDING_PRODUCT_TIMEOUT_MS) {
+      setTimeout(() => reportOffsiteLanding(landing, url), LANDING_PRODUCT_POLL_MS);
+    }
+    return;
+  }
+  // Claimed only once the click can be built, so a landing that was not queued is retried on reload.
+  if (!claimLanding(landing.id)) {
+    return;
+  }
+  const info: ProductEvent = {
+    type: "Click",
+    product,
+    t: landedAt,
+    page: `${url.pathname}${url.search}`,
+    id: landing.id,
+    uid,
+    channel: "offsite",
+    externalCampaignId: landing.externalCampaignId,
+    dspMetadata: landing.dspMetadata,
+  };
+  queue.append(info);
+  document.dispatchEvent(new CustomEvent("topsort", { bubbles: true, detail: info }));
+}
+
 function watchForToken(): void {
   // NOTE: This setter is installed on the *current* window.TS object reference.
   // If the user replaces the entire object (window.TS = { token: "abc" }) the setter
@@ -579,6 +668,9 @@ function start() {
   } else {
     // Send events a previous page stored but could not send before it unloaded.
     queue.drain();
+  }
+  if (landing && landingUrl) {
+    reportOffsiteLanding(landing, landingUrl);
   }
 }
 

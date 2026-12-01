@@ -86,6 +86,8 @@ The configuration is done via the global `window.TS` object, which must be set b
 * `url`: **(Optional)** The URL of the Topsort API. Defaults to `https://api.topsort.com`.
 * `cookieName`: **(Optional)** Name of the cookie that stores the user ID. Defaults to `tsuid`.
 * `getUserId`: **(Optional)** A function that returns your own user ID. See "Overriding User ID".
+* `offsiteClicks`: **(Optional)** Set to `true` to report the click when a shopper lands from an offsite ad. Off by default. See "Offsite Ad Clicks".
+* `getLandingProductId`: **(Optional)** A function that receives the landing page `URL` and returns the catalog ID of its product. Needed with `offsiteClicks`.
 
 The library also exposes `window.TS.setUserId(id)` and `window.TS.resetUserId()`, and dispatches a `topsort` DOM event (a `CustomEvent` whose `detail` is the event data) on the element for every event it queues.
 
@@ -205,6 +207,36 @@ window.TS = {
 This configuration needs to be set *before* the library is loaded or imported.
 
 To keep the library's cookie-based ID instead, you can call `window.TS.setUserId("<id>")` to store your own ID in the cookie (named `tsuid` unless you set `cookieName`). It applies to events created after the call. If you provide `getUserId`, the cookie and `setUserId` are not used for event IDs.
+
+### Offsite Ad Clicks
+
+Topsort can run your campaigns on offsite channels such as OpenAI Ads in ChatGPT. The ad sends the shopper to your product page with a query string that identifies the ad click, and the click is reported to Topsort when the shopper lands. With `offsiteClicks` enabled, the library sends that click for you.
+
+A landing is detected when the URL has all of these query parameters:
+
+* `utm_source`: the channel. Supported: `openai`.
+* `click_id`: the channel's click reference (the `oppref` for OpenAI).
+* `externalCampaignId`: the Topsort campaign ID.
+
+The library also needs the catalog ID of the landing product, which you provide with `getLandingProductId`. It receives the landing page URL as a `URL` object. For product URLs like `https://www.example.com/producto/1000079-allegra-fexofenadina-120-mg`, where the catalog ID is the number at the start of the last segment:
+
+```javascript
+window.TS = {
+  token: "<YOUR-TOPSORT-API-KEY>",
+  offsiteClicks: true,
+  getLandingProductId(landingUrl) {
+    return landingUrl.pathname.match(/^\/producto\/(\d+)/)?.[1];
+  },
+};
+```
+
+Keep these points in mind:
+
+* The landing URL and time are those the page was loaded with (from the browser's navigation timing), so the click is still detected when the library loads late, after your router changed the URL or the shopper moved to another route.
+* `getLandingProductId` can return a string or a number. While it, or your `getUserId`, returns nothing or throws, the library asks again every 250 ms for up to 10 seconds, then gives up until the next page load. The click keeps the landing time.
+* Purchases are attributed to the click only when they carry the same user ID. If your purchases are not sent by this library, send them with the `tsuid` cookie value, or provide `getUserId` (see "Overriding User ID") so the click uses the ID your purchases use.
+* The click is sent with the ID `<utm_source>-<click_id>`, for example `openai-<oppref>`. The library remembers the last 50 landings in `localStorage`, so reloading the page or opening it again does not send the click twice.
+* The `topsort` DOM event for this click is dispatched on `document`, with `channel: "offsite"` in its `detail`.
 
 ### Deduplication and Delivery
 

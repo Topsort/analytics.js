@@ -59,4 +59,34 @@ describe("BidStore", () => {
     window.sessionStorage.setItem("bid", "legacy-bid");
     expect(new BidStore("bid", 1000).get()).toBeUndefined();
   });
+
+  test("keeps the bare bid under the key, for older versions and the banners SDK", () => {
+    new BidStore("bid", 1000).set("b1");
+    expect(window.sessionStorage.getItem("bid")).toBe("b1");
+  });
+
+  test("reads a bid stored by another instance", () => {
+    new BidStore("bid", 1000).set("b1");
+    expect(new BidStore("bid", 1000).get()).toBe("b1");
+  });
+
+  test("treats a bid overwritten by an older version as expired", () => {
+    new BidStore("bid", 1000).set("b1");
+    // An older version writes only the bare bid and leaves the time of the previous one.
+    window.sessionStorage.setItem("bid", "b2");
+    expect(new BidStore("bid", 1000).get()).toBeUndefined();
+  });
+
+  test("returns the fresh bid when the storage write fails", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const s = new BidStore("bid", 1000);
+    s.set("old");
+    vi.advanceTimersByTime(10);
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    s.set("new");
+    setItem.mockRestore();
+    expect(s.get()).toBe("new");
+  });
 });

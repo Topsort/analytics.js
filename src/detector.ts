@@ -62,7 +62,7 @@ function cookieName(): string {
 // never reaches the host the override targets.
 function getCookieDomain(): string | undefined {
   const host = window.location.hostname;
-  const override = window.TS.cookieDomain?.replace(/^\./, "");
+  const override = window.TS.cookieDomain?.trim().toLowerCase().replace(/^\./, "");
   if (override) {
     return host === override || host.endsWith(`.${override}`) ? override : undefined;
   }

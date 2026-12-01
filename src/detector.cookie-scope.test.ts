@@ -158,6 +158,13 @@ describe("user id cookie scope", () => {
     expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
   });
 
+  test("lowercases a cookieDomain written with capitals", async () => {
+    await loadDetector({ cookieDomain: " Example.COM " });
+    const id = window.TS.getUserId?.();
+
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
+  });
+
   test("leaves the cookie untouched when the page supplies getUserId", async () => {
     cookieDescriptor?.set?.call(document, "tsuid=merchant-cookie;max-age=31536000;path=/");
 

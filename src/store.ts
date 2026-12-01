@@ -59,12 +59,22 @@ export class BidStore {
     this._bid = undefined;
   }
   get(): string | undefined {
-    let stored: StoredBid | undefined;
+    let latest = this._bid;
     try {
-      stored = this.readStored();
+      const bid = this._storage.getItem(this._key);
+      if (bid) {
+        const stored = this.readStored(bid);
+        if (stored) {
+          // The in-memory bid wins when it is newer, which covers a failed write.
+          if (!latest || stored.t > latest.t) {
+            latest = stored;
+          }
+        } else if (bid !== latest?.bid) {
+          // A writer that keeps no time replaced our bid. It cannot be aged, so it is expired.
+          latest = undefined;
+        }
+      }
     } catch (_error) {}
-    // The in-memory bid wins when it is newer, which covers a failed write.
-    const latest = !stored || (this._bid && this._bid.t > stored.t) ? this._bid : stored;
     if (!latest || Date.now() - latest.t > this._ttlMs) {
       return undefined;
     }
@@ -79,10 +89,9 @@ export class BidStore {
   }
   // A bid with no matching time (written by an older version) cannot be aged, so it is treated as
   // expired.
-  private readStored(): StoredBid | undefined {
-    const bid = this._storage.getItem(this._key);
+  private readStored(bid: string): StoredBid | undefined {
     const raw = this._storage.getItem(this._timeKey);
-    if (!bid || !raw) {
+    if (!raw) {
       return undefined;
     }
     try {

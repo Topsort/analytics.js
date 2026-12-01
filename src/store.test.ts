@@ -77,6 +77,13 @@ describe("BidStore", () => {
     expect(new BidStore("bid", 1000).get()).toBeUndefined();
   });
 
+  test("does not fall back to its own bid after another writer replaces it", () => {
+    const s = new BidStore("bid", 1000);
+    s.set("b1");
+    window.sessionStorage.setItem("bid", "b2");
+    expect(s.get()).toBeUndefined();
+  });
+
   test("returns the fresh bid when the storage write fails", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const s = new BidStore("bid", 1000);

@@ -46,31 +46,100 @@ function getUserId(): string {
   return newUserId;
 }
 
+const COOKIE_MAX_AGE = 31536000;
+let domainResolved = false;
+let resolvedDomain: string | undefined;
+
+function cookieName(): string {
+  return window.TS.cookieName || "tsuid";
+}
+
+// Broadest domain the browser accepts (site.com for shop.site.com), found the way Google Analytics
+// does it: try each candidate from the broadest down and keep the first one a probe cookie sticks
+// to. The probe has its own name and a random value, so no other cookie can fake a match.
+// A cookieDomain override is used only when it covers the current host, since the browser would
+// silently reject the cookie otherwise. On a host it does not cover the cookie is host-only, so it
+// never reaches the host the override targets.
+function getCookieDomain(): string | undefined {
+  const host = window.location.hostname;
+  const override = window.TS.cookieDomain?.trim().toLowerCase().replace(/^\./, "");
+  if (override) {
+    return host === override || host.endsWith(`.${override}`) ? override : undefined;
+  }
+  if (domainResolved) {
+    return resolvedDomain;
+  }
+  domainResolved = true;
+  if (/^[\d.]+$|:/.test(host)) {
+    return undefined;
+  }
+  const value = Math.random().toString(36).slice(2);
+  const parts = host.split(".");
+  for (let i = parts.length - 2; i >= 0; i--) {
+    const domain = parts.slice(i).join(".");
+    const probe = `_ts_probe=${value};path=/;domain=${domain}`;
+    document.cookie = probe;
+    if (new RegExp(`(^|;)\\s*_ts_probe=${value}(;|$)`).test(document.cookie)) {
+      document.cookie = `${probe};max-age=0`;
+      resolvedDomain = domain;
+      return domain;
+    }
+  }
+  return undefined;
+}
+
+function writeUserIdCookie(value: string, maxAge: number): void {
+  const domain = getCookieDomain();
+  document.cookie = `${cookieName()}=${value};max-age=${maxAge};path=/${domain ? `;domain=${domain}` : ""}`;
+}
+
+// Older versions wrote a host-only cookie scoped to the folder of whichever page created it. This
+// page can see such a cookie from any of its ancestor folders, so expire the host-only cookie on
+// each of them, from / down to the page's own folder.
+function clearLegacyUserIdCookie(): void {
+  const folders = window.location.pathname.split("/").slice(1, -1);
+  let path = "";
+  document.cookie = `${cookieName()}=;max-age=0;path=/`;
+  for (const folder of folders) {
+    path += `/${folder}`;
+    document.cookie = `${cookieName()}=;max-age=0;path=${path}`;
+  }
+}
+
 function setUserIdCookie(id: string): void {
-  const cookieName = window.TS.cookieName || "tsuid";
   globalUserId = id;
-  document.cookie = `${cookieName}=${id};max-age=31536000`;
+  clearLegacyUserIdCookie();
+  writeUserIdCookie(id, COOKIE_MAX_AGE);
 }
 
 function resetUserId(): string {
   globalUserId = undefined;
-  document.cookie = "tsuid=";
+  clearLegacyUserIdCookie();
+  writeUserIdCookie("", 0);
   return getUserId();
 }
 
 window.TS.setUserId = setUserIdCookie;
-if (typeof window.TS.getUserId !== "function") {
+// When the page supplies getUserId the cookie is not used for event ids, so leave it untouched.
+const usesCookieUserId = typeof window.TS.getUserId !== "function";
+if (usesCookieUserId) {
   window.TS.getUserId = getUserId;
 }
 window.TS.resetUserId = resetUserId;
+
+// Rewrite whatever id this page sees with the site-wide path and domain. This also refreshes the
+// expiry on every page load.
+const existingUserId = usesCookieUserId ? getUserIdCookie() : undefined;
+if (existingUserId) {
+  setUserIdCookie(existingUserId);
+}
 // Lets @topsort/banners know a bid can go into the DOM as soon as its auction
 // resolves, because visibility is gated here.
 window.TS.gatedImpressions = true;
 
 // Based on https://stackoverflow.com/a/25490531/1413687
 function getUserIdCookie(): string | undefined {
-  const cookieName = window.TS.cookieName || "tsuid";
-  const regex = new RegExp(`(^|;)\\s*${cookieName}\\s*=\\s*([^;]+)`);
+  const regex = new RegExp(`(^|;)\\s*${cookieName()}\\s*=\\s*([^;]+)`);
   return regex.exec(document.cookie)?.pop();
 }
 

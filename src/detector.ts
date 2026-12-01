@@ -90,7 +90,7 @@ function getCookieDomain(): string | undefined {
 
 function writeUserIdCookie(value: string, maxAge: number): void {
   const domain = getCookieDomain();
-  document.cookie = `${cookieName()}=${value};max-age=${maxAge};path=/;SameSite=Lax${domain ? `;domain=${domain}` : ""}`;
+  document.cookie = `${cookieName()}=${value};max-age=${maxAge};path=/${domain ? `;domain=${domain}` : ""}`;
 }
 
 // Older versions wrote a host-only cookie scoped to the folder of whichever page created it. This

@@ -54,7 +54,7 @@ describe("user id cookie scope", () => {
     await loadDetector({});
     const id = window.TS.getUserId?.();
 
-    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;domain=example.com`);
     // The broadest candidate is accepted on the first try, and the probe is removed.
     const probes = writes.filter((w) => w.startsWith("_ts_probe="));
     expect(probes).toHaveLength(2);
@@ -70,9 +70,7 @@ describe("user id cookie scope", () => {
       const id = window.TS.getUserId?.();
 
       expect(writes.some((w) => /^_ts_probe=\w+;path=\/;domain=co\.uk$/.test(w))).toBe(true);
-      expect(writes).toContain(
-        `tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=site.co.uk`,
-      );
+      expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;domain=site.co.uk`);
     } finally {
       jsdom.reconfigure({ url: PAGE_URL });
     }
@@ -83,9 +81,7 @@ describe("user id cookie scope", () => {
     const id = window.TS.getUserId?.();
 
     expect(writes.some((w) => w.startsWith("_ts_probe="))).toBe(false);
-    expect(writes).toContain(
-      `tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=shop.example.com`,
-    );
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;domain=shop.example.com`);
   });
 
   test("migrates a legacy folder cookie to the site-wide cookie", async () => {
@@ -96,9 +92,7 @@ describe("user id cookie scope", () => {
 
     expect(writes).toContain("tsuid=;max-age=0;path=/");
     expect(writes).toContain("tsuid=;max-age=0;path=/checkout");
-    expect(writes).toContain(
-      "tsuid=legacy-id;max-age=31536000;path=/;SameSite=Lax;domain=example.com",
-    );
+    expect(writes).toContain("tsuid=legacy-id;max-age=31536000;path=/;domain=example.com");
     expect(countCookie("tsuid")).toBe(1);
     expect(window.TS.getUserId?.()).toBe("legacy-id");
   });
@@ -110,7 +104,7 @@ describe("user id cookie scope", () => {
 
     const newId = window.TS.resetUserId?.();
 
-    expect(writes).toContain("custom_uid=;max-age=0;path=/;SameSite=Lax;domain=example.com");
+    expect(writes).toContain("custom_uid=;max-age=0;path=/;domain=example.com");
     expect(writes.some((w) => w.startsWith("tsuid="))).toBe(false);
     expect(newId).not.toBe(id);
     expect(countCookie("custom_uid")).toBe(1);
@@ -147,7 +141,7 @@ describe("user id cookie scope", () => {
 
     expect(writes.some((w) => w.startsWith("_ts_probe="))).toBe(false);
     expect(writes.some((w) => w.includes("domain="))).toBe(false);
-    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax`);
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/`);
     expect(countCookie("tsuid")).toBe(1);
   });
 
@@ -155,14 +149,14 @@ describe("user id cookie scope", () => {
     await loadDetector({ cookieDomain: ".example.com" });
     const id = window.TS.getUserId?.();
 
-    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;domain=example.com`);
   });
 
   test("lowercases a cookieDomain written with capitals", async () => {
     await loadDetector({ cookieDomain: " Example.COM " });
     const id = window.TS.getUserId?.();
 
-    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;SameSite=Lax;domain=example.com`);
+    expect(writes).toContain(`tsuid=${id};max-age=31536000;path=/;domain=example.com`);
   });
 
   test("leaves the cookie untouched when the page supplies getUserId", async () => {

@@ -207,7 +207,7 @@ This configuration needs to be set *before* the library is loaded or imported.
 
 To keep the library's cookie-based ID instead, you can call `window.TS.setUserId("<id>")` to store your own ID in the cookie (named `tsuid` unless you set `cookieName`). It applies to events created after the call. If you provide `getUserId`, the cookie and `setUserId` are not used for event IDs.
 
-The cookie is written with `path=/` and `SameSite=Lax` on the domain described under `cookieDomain`. It is refreshed on every page load, so it expires one year after the user's last visit. Cookies written by earlier versions, which were scoped to a single folder and host, are moved to the site-wide cookie the next time the library loads. If you provide `getUserId`, the library leaves the cookie untouched on load. `window.TS.resetUserId()` expires the cookie and creates a new ID.
+The cookie is written with `path=/` on the domain described under `cookieDomain`. It is refreshed on every page load, so it expires one year after the user's last visit. Cookies written by earlier versions, which were scoped to a single folder and host, are moved to the site-wide cookie the next time the library loads. If you provide `getUserId`, the library leaves the cookie untouched on load. `window.TS.resetUserId()` expires the cookie and creates a new ID.
 
 ### Deduplication and Delivery
 

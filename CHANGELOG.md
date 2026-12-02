@@ -6,6 +6,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 We follow the format used by [Open Telemetry](https://github.com/open-telemetry/opentelemetry-python/blob/main/CHANGELOG.md).
 
+## Version 2.13.0 (2026-12-02)
+
+### Added
+
+- Offsite ad landing clicks. With `window.TS.offsiteClicks` enabled, a landing from an OpenAI Ads link (`utm_source=openai`, `click_id` and `externalCampaignId` in the URL) sends one click with `channel: "offsite"`, `externalCampaignId` and `dspMetadata.oppref` for the product returned by the new `window.TS.getLandingProductId(landingUrl)`. The landing URL and time come from the page's navigation timing, so a library loaded late still reports it, and a landing is sent once across reloads ([#488](https://github.com/Topsort/analytics.js/pull/488))
+- README: "Offsite Ad Clicks" section and the two new `window.TS` options ([#488](https://github.com/Topsort/analytics.js/pull/488))
+
 ## Version 2.12.2 (2026-11-24)
 
 ### Fixed

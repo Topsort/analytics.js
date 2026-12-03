@@ -324,16 +324,18 @@ function reportDiscard(reason: DiscardReason, count: number, problems: string[])
   }
 }
 
-// A number, or a string holding one; anything else is NaN.
+// A finite number, or a string holding one; anything else is NaN. Infinity would be sent as null.
 function num(value: unknown): number {
-  return typeof value === "number" || (typeof value === "string" && value.trim()) ? +value : NaN;
+  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? +value : NaN;
+  return Number.isFinite(n) ? n : NaN;
 }
 
 // The field of a purchase item that breaks the API's rules, if any. The API rejects the whole
 // purchase for one such item. A price of 0 (a gift) passes here; the caller leaves it out. The
-// quantity is optional: the API takes a missing one as 1.
+// quantity is optional: the API takes a missing one as 1. A numeric product beyond the safe
+// integer range was already rounded by JSON.parse, so it would be sent as another product.
 function invalidField(item: any): string | undefined {
-  if (!(typeof item?.product === "number" || item?.product?.trim?.())) {
+  if (!(Number.isSafeInteger(item?.product) || item?.product?.trim?.())) {
     return "product";
   }
   if (!(num(item.price) >= 0)) {

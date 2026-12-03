@@ -172,7 +172,7 @@ You also need to provide the details of the purchased items using the `data-ts-i
 
 ### Invalid purchase items
 
-The API rejects a whole purchase when one of its items breaks a rule, so the library checks each item first. An item needs a non-empty `product` and a `price` of 0 or more. `quantity` is optional (the API counts a missing one as 1), but when given it must be a whole number of at least 1. Numbers can also be given as strings such as `"23.99"`: the library sends them as numbers, and sends a numeric `product` as a string, since the API rejects the whole purchase otherwise.
+The API rejects a whole purchase when one of its items breaks a rule, so the library checks each item first. An item needs a non-empty `product` and a `price` of 0 or more. `quantity` is optional (the API counts a missing one as 1), but when given it must be a whole number of at least 1. Numbers can also be given as strings such as `"23.99"`: the library sends them as numbers, and sends a numeric `product` as a string, since the API rejects the whole purchase otherwise. A numeric `product` must be a whole number up to `Number.MAX_SAFE_INTEGER`, because JavaScript rounds larger ones: write longer IDs as strings.
 
 * An item that breaks a rule is left out and the rest of the purchase is sent. The library logs a `console.warn` that names the item and the field, and calls `onEventsDiscarded("INVALID_ITEM", count)` with the number of items left out. The purchase itself is still delivered.
 * An item with a `price` of 0, such as a gift, is left out without a warning.

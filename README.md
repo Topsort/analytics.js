@@ -111,11 +111,13 @@ The library automatically detects and reports impressions of products when they 
 
 An impression is reported only when all three of these hold:
 
-1. At least 50% of the element is inside the viewport (`IntersectionObserver`).
+1. At least 50% of the element is inside the viewport (`IntersectionObserver`). On desktop, an element of 242,500 CSS px² or more (for example 970x250) needs only 30%, following the MRC large-ad rule. Phones and tablets always need 50%, as the MRC mobile guideline does not adopt that rule.
 2. The element is actually painted — not hidden by `display:none`, `visibility:hidden`, `opacity:0`, or `content-visibility:hidden` on itself or any ancestor.
 3. Both of the above hold continuously for 1 second.
 
-If the element drops below 50% or the tab is hidden before the second is up, the timer is cancelled and starts again from zero once the element is visible again. Each element reports at most one impression.
+The element's size is its rendered box in CSS pixels, including CSS transforms, and it is checked again each time its visible share crosses 30% or 50%.
+
+If the element drops below that share or the tab is hidden before the second is up, the timer is cancelled and starts again from zero once the element is visible again. Each element reports at most one impression.
 
 The second check matters because `IntersectionObserver` is purely geometric: it considers a `visibility:hidden` element visible as long as its box overlaps the viewport. Without the paint check, markup preloaded into a hidden container — a mega-menu revealed on hover, a closed drawer, an inactive tab — would record an impression on page load for something the shopper never saw.
 

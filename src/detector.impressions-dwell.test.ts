@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 /**
  * A viewable impression must be reported only when an element stays at least
- * INTERSECTION_THRESHOLD (0.5) visible for a continuous IMPRESSION_DWELL_MS
+ * 50% visible (30% for large desktop ads, see detector.large-ad-viewability.test.ts) for a continuous IMPRESSION_DWELL_MS
  * (1000ms). jsdom has no real IntersectionObserver, so we install a mock that
  * lets us drive intersection entries manually and pair it with fake timers.
  */
@@ -44,7 +44,14 @@ function entry(
   ratio: number,
   isIntersecting = ratio > 0,
 ): IntersectionObserverEntry {
-  return { target, intersectionRatio: ratio, isIntersecting } as IntersectionObserverEntry;
+  // 300x250, below the large-ad area, so the 50% rule applies.
+  const boundingClientRect = { width: 300, height: 250 } as DOMRectReadOnly;
+  return {
+    target,
+    intersectionRatio: ratio,
+    isIntersecting,
+    boundingClientRect,
+  } as IntersectionObserverEntry;
 }
 
 // Drive the Page Visibility API: jsdom computes `document.hidden` from
@@ -97,8 +104,8 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-test("uses the 0.5 threshold", () => {
-  expect(io.options?.threshold).toBe(0.5);
+test("observes at the 0.3 and 0.5 thresholds", () => {
+  expect(io.options?.threshold).toEqual([0.3, 0.5]);
 });
 
 test("reports an impression after the element stays visible for the full dwell", () => {

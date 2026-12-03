@@ -37,3 +37,41 @@ export function isRendered(el: HTMLElement): boolean {
   }
   return true;
 }
+
+// MRC viewability: at least 50% of the ad in view, or 30% for desktop ads of
+// 242,500 CSS px² or more (e.g. 970x250). The 2016 MRC mobile guideline keeps
+// 50% for every ad size, so the large-ad rule applies on desktop only.
+export const VIEWABLE_RATIO = 0.5;
+export const LARGE_AD_VIEWABLE_RATIO = 0.3;
+export const LARGE_AD_MIN_AREA = 242_500;
+
+/**
+ * Whether the device is a phone or tablet. Chrome on Android tablets reports
+ * `userAgentData.mobile` as false, and iPadOS sends a Mac user agent, so the
+ * user agent string and touch points are checked as well.
+ */
+export function isMobileDevice(nav: Navigator = navigator): boolean {
+  const data = (nav as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData;
+  const ua = nav.userAgent;
+  return (
+    data?.mobile === true ||
+    /Android|Mobi|iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1)
+  );
+}
+
+/**
+ * Whether an `IntersectionObserver` entry meets the MRC viewability ratio.
+ * The size is the element's rendered box in CSS pixels, transforms included,
+ * so it is re-evaluated on every callback.
+ */
+export function meetsViewableRatio(entry: IntersectionObserverEntry, mobile: boolean): boolean {
+  if (!entry.isIntersecting || entry.intersectionRatio < LARGE_AD_VIEWABLE_RATIO) {
+    return false;
+  }
+  if (entry.intersectionRatio >= VIEWABLE_RATIO) {
+    return true;
+  }
+  const { width, height } = entry.boundingClientRect;
+  return !mobile && width * height >= LARGE_AD_MIN_AREA;
+}

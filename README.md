@@ -179,7 +179,8 @@ The library attaches the most recently clicked sponsored bid in the current brow
 
 * `data-ts-product` is required alongside `inherit`. Without it, the literal value `inherit` is sent as the bid.
 * It applies to clicks and impressions, never to renders.
-* If no sponsored element was clicked earlier in the tab, the event is sent without a bid.
+* The clicked bid can be inherited for 30 minutes. Clicking another sponsored element replaces it and starts the 30 minutes again. Clicking an `inherit` element does not.
+* If no sponsored element was clicked in the tab in the last 30 minutes, the impression or click is not sent.
 
 ```html
 <div class="product" data-ts-product="<productId>" data-ts-resolved-bid="inherit">

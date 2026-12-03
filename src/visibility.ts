@@ -47,17 +47,23 @@ export const LARGE_AD_MIN_AREA = 242_500;
 
 /**
  * Whether the device is a phone or tablet. Chrome on Android tablets reports
- * `userAgentData.mobile` as false, and iPadOS sends a Mac user agent, so the
- * user agent string and touch points are checked as well.
+ * `userAgentData.mobile` as false, and in desktop-site mode sends a Linux (X11)
+ * user agent, while iPadOS sends a Mac one, so the user agent string and touch
+ * points are checked as well. A Linux touchscreen laptop then counts as mobile,
+ * which only applies the stricter 50% rule.
  */
 export function isMobileDevice(nav: Navigator = navigator): boolean {
-  const data = (nav as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData;
   const ua = nav.userAgent;
   return (
-    data?.mobile === true ||
-    /Android|Mobi|iPhone|iPad|iPod/i.test(ua) ||
-    (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1)
+    (nav as any).userAgentData?.mobile === true ||
+    /Android|Mobi|iPad/i.test(ua) ||
+    (/Mac|X11/.test(ua) && nav.maxTouchPoints > 1)
   );
+}
+
+/** Whether a box of this size is a large ad under the MRC desktop rule. */
+export function isLargeAd(box: { width: number; height: number }): boolean {
+  return box.width * box.height >= LARGE_AD_MIN_AREA;
 }
 
 /**
@@ -72,6 +78,5 @@ export function meetsViewableRatio(entry: IntersectionObserverEntry, mobile: boo
   if (entry.intersectionRatio >= VIEWABLE_RATIO) {
     return true;
   }
-  const { width, height } = entry.boundingClientRect;
-  return !mobile && width * height >= LARGE_AD_MIN_AREA;
+  return !mobile && isLargeAd(entry.boundingClientRect);
 }

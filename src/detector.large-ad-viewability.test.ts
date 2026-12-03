@@ -65,6 +65,11 @@ function node(product: string): HTMLElement {
   return el;
 }
 
+/** jsdom lays nothing out, so set the box the detector reads when the dwell ends. */
+function resize(el: HTMLElement, size: { width: number; height: number }): void {
+  el.getBoundingClientRect = () => size as DOMRect;
+}
+
 beforeAll(async () => {
   window.TS = { token: "token" };
   (globalThis as any).IntersectionObserver = MockIntersectionObserver;
@@ -79,6 +84,7 @@ beforeAll(async () => {
     <div data-ts-product="small-at-30"></div>
     <div data-ts-product="large-drops-below-30"></div>
     <div data-ts-product="grows-to-large"></div>
+    <div data-ts-product="shrinks-mid-dwell"></div>
   `;
 
   vi.useFakeTimers();
@@ -96,6 +102,7 @@ afterAll(() => {
 });
 
 test("a large desktop ad 30% in view reports an impression after the dwell", () => {
+  resize(node("large-at-30"), LARGE);
   io.emit([entry(node("large-at-30"), 0.3, LARGE)]);
 
   vi.advanceTimersByTime(DWELL_MS - 1);
@@ -130,7 +137,26 @@ test("the size is checked again on each callback", () => {
   expect(impressionsFor("grows-to-large")).toHaveLength(0);
 
   // The next callback reports it at the large-ad size: now viewable at 40%.
+  resize(el, LARGE);
   io.emit([entry(el, 0.4, LARGE)]);
   vi.advanceTimersByTime(DWELL_MS);
   expect(impressionsFor("grows-to-large")).toHaveLength(1);
+});
+
+test("a large ad that shrinks below the large-ad size mid dwell does not report", () => {
+  const el = node("shrinks-mid-dwell");
+  resize(el, LARGE);
+  io.emit([entry(el, 0.4, LARGE)]);
+  vi.advanceTimersByTime(500);
+
+  // 970x240 is under 242,500 px². The ratio stays between 30% and 50%, so no
+  // callback arrives; the size is checked again when the dwell ends.
+  resize(el, { width: 970, height: 240 });
+  vi.advanceTimersByTime(DWELL_MS * 2);
+  expect(impressionsFor("shrinks-mid-dwell")).toHaveLength(0);
+
+  // Reaching 50% later still reports it.
+  io.emit([entry(el, 0.5, { width: 970, height: 240 })]);
+  vi.advanceTimersByTime(DWELL_MS);
+  expect(impressionsFor("shrinks-mid-dwell")).toHaveLength(1);
 });

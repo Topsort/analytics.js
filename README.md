@@ -115,7 +115,7 @@ An impression is reported only when all three of these hold:
 2. The element is actually painted — not hidden by `display:none`, `visibility:hidden`, `opacity:0`, or `content-visibility:hidden` on itself or any ancestor.
 3. Both of the above hold continuously for 1 second.
 
-The element's size is its rendered box in CSS pixels, including CSS transforms, and it is checked again each time its visible share crosses 30% or 50%.
+The element's size is its rendered box in CSS pixels, including CSS transforms, and it is checked again each time its visible share crosses 30% or 50%. An element counted under the 30% rule is measured once more when the second ends, and is not reported if it has shrunk below 242,500 CSS px².
 
 If the element drops below that share or the tab is hidden before the second is up, the timer is cancelled and starts again from zero once the element is visible again. Each element reports at most one impression.
 

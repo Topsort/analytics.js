@@ -100,6 +100,8 @@ const UA = {
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
   androidTablet:
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  linuxDesktop:
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   iPhone:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
 };
@@ -107,6 +109,7 @@ const UA = {
 test("desktop browsers are not mobile", () => {
   expect(isMobileDevice(nav({ userAgent: UA.desktopChrome }))).toBe(false);
   expect(isMobileDevice(nav({ userAgent: UA.macSafari }))).toBe(false);
+  expect(isMobileDevice(nav({ userAgent: UA.linuxDesktop }))).toBe(false);
 });
 
 test("phones are mobile", () => {
@@ -121,6 +124,17 @@ test("an Android tablet is mobile even when userAgentData says it is not", () =>
 
 test("an iPad sending a Mac user agent is mobile", () => {
   expect(isMobileDevice(nav({ userAgent: UA.macSafari, maxTouchPoints: 5 }))).toBe(true);
+});
+
+test("an Android tablet in desktop-site mode is mobile", () => {
+  // Chrome on large Android tablets requests the desktop site by default and
+  // then sends a Linux (X11) user agent with userAgentData.mobile false.
+  const tablet = {
+    userAgent: UA.linuxDesktop,
+    userAgentData: { mobile: false },
+    maxTouchPoints: 5,
+  };
+  expect(isMobileDevice(nav(tablet))).toBe(true);
 });
 
 test("userAgentData.mobile marks a device as mobile", () => {

@@ -11,6 +11,7 @@ import { type ProcessorResult, Queue } from "./queue";
 import { truncateSet } from "./set";
 import { BidStore } from "./store";
 import {
+  isLargeAd,
   isMobileDevice,
   isRendered,
   LARGE_AD_VIEWABLE_RATIO,
@@ -335,6 +336,10 @@ const dwellTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 // `dwellTimers` so the Page Visibility handler below can cancel and later
 // restart every pending timer.
 const pendingDwellNodes = new Set<HTMLElement>();
+// Nodes whose last callback was viewable only under the large-ad rule (30% to
+// 50% in view). A resize inside that band fires no callback, so the size is
+// checked again when the dwell ends.
+const largeAdOnly = new WeakSet<HTMLElement>();
 
 function stopRevealPoll(): void {
   if (revealTimer !== undefined) {
@@ -394,6 +399,7 @@ const intersectionObserver = window.IntersectionObserver
           // `isIntersecting` alone can be true below the configured threshold in
           // some engines, so gate on the ratio as well.
           if (meetsViewableRatio(entry, IS_MOBILE)) {
+            largeAdOnly[entry.intersectionRatio < VIEWABLE_RATIO ? "add" : "delete"](node);
             reportWhenVisible(node);
           } else {
             // Left the threshold before the dwell completed, or went
@@ -425,6 +431,9 @@ function startDwell(node: HTMLElement): void {
   const timer = setTimeout(() => {
     dwellTimers.delete(node);
     pendingDwellNodes.delete(node);
+    if (largeAdOnly.has(node) && !isLargeAd(node.getBoundingClientRect())) {
+      return;
+    }
     logEvent(getEvent("Impression", node), node);
     intersectionObserver?.unobserve(node);
   }, IMPRESSION_DWELL_MS);

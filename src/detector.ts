@@ -161,7 +161,8 @@ function getApiPayload(event: ProductEvent): TopsortEvent {
                 typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
               return {
                 productId: e.product,
-                quantity: e.quantity,
+                // The SDK types it as required, but the API takes a missing quantity as 1.
+                quantity: e.quantity as number,
                 unitPrice: e.price,
                 ...(vendorId ? { vendorId } : {}),
               };
@@ -226,7 +227,7 @@ export type EventType = "Click" | "Purchase" | "Impression" | "Render";
 
 interface Purchase {
   product: string;
-  quantity: number;
+  quantity?: number;
   price: number;
   vendorId?: string;
 }
@@ -329,7 +330,8 @@ function num(value: unknown): number {
 }
 
 // The field of a purchase item that breaks the API's rules, if any. The API rejects the whole
-// purchase for one such item. A price of 0 (a gift) passes here; the caller leaves it out.
+// purchase for one such item. A price of 0 (a gift) passes here; the caller leaves it out. The
+// quantity is optional: the API takes a missing one as 1.
 function invalidField(item: any): string | undefined {
   if (!(typeof item?.product === "number" || item?.product?.trim?.())) {
     return "product";
@@ -337,13 +339,27 @@ function invalidField(item: any): string | undefined {
   if (!(num(item.price) >= 0)) {
     return "price";
   }
+  if (item.quantity == null) {
+    return undefined;
+  }
   const quantity = num(item.quantity);
   return Number.isInteger(quantity) && quantity >= 1 ? undefined : "quantity";
 }
 
+// The item in the types the API decodes: it rejects the whole purchase for a string price or
+// quantity, or a numeric product ID.
+function toApiItem(item: any): Purchase {
+  const { quantity, ...rest } = item;
+  return {
+    ...rest,
+    product: String(item.product),
+    price: num(item.price),
+    ...(quantity == null ? {} : { quantity: num(quantity) }),
+  };
+}
+
 // Sends what can be sent of a purchase. Invalid items are left out and reported, gifts are left
 // out silently, and a purchase with nothing left is not sent, since the API would reject it.
-// Values are checked, never converted: what is sent stays as the page wrote it.
 function logPurchase(node: HTMLElement): void {
   const event = getEvent("Purchase", node);
   const raw = node.dataset.tsItems || "[]";
@@ -357,9 +373,10 @@ function logPurchase(node: HTMLElement): void {
     parsed.forEach((item, index) => {
       const field = invalidField(item);
       if (field) {
-        problems.push(`items[${index}] (${item?.product}): ${field}`);
+        const product = item?.product == null ? "" : ` (${item.product})`;
+        problems.push(`items[${index}]${product}: ${field}`);
       } else if (num(item.price) > 0) {
-        items.push(item);
+        items.push(toApiItem(item));
       }
     });
   } else {

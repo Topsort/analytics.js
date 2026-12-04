@@ -20,7 +20,9 @@ export default defineConfig(({ mode }) => {
         ecma: 2020,
         toplevel: true,
         compress: { passes: 3 },
-        // Only the `_`-prefixed members of our own classes (private by convention).
+        // Members whose name starts with `_`: the private fields of our own classes. The IIFE
+        // also inlines @topsort/sdk, which has none (checked for 0.6.2 and 0.6.3), so recheck
+        // that when the SDK is bumped.
         mangle: { properties: { regex: /^_/ } },
       },
       lib: {

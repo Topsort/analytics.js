@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: !isIIFE,
       rollupOptions: {
         external: isIIFE ? [] : isDependency,
+        // Vite leaves the ES output unminified in lib mode; minify it like the other formats.
+        output: { minify: true },
       },
     },
     plugins: [

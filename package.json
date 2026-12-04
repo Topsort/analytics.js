@@ -87,7 +87,7 @@
     },
     {
       "path": "dist/ts.mjs",
-      "limit": "4 kB"
+      "limit": "3.7 kB"
     }
   ]
 }

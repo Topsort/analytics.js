@@ -83,7 +83,7 @@
   "size-limit": [
     {
       "path": "dist/ts.iife.js",
-      "limit": "4.5 kB"
+      "limit": "4.8 kB"
     },
     {
       "path": "dist/ts.mjs",

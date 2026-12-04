@@ -88,6 +88,7 @@ The configuration is done via the global `window.TS` object, which must be set b
 * `getUserId`: **(Optional)** A function that returns your own user ID. See "Overriding User ID".
 * `offsiteClicks`: **(Optional)** Set to `true` to report the click when a shopper lands from an offsite ad. Off by default. See "Offsite Ad Clicks".
 * `getLandingProductId`: **(Optional)** A function that receives the landing page `URL` and returns the catalog ID of its product. Needed with `offsiteClicks`.
+* `onEventsDiscarded`: **(Optional)** A function called with a reason and a count when the library leaves out data it will never send. See "Invalid purchase items".
 
 The library also exposes `window.TS.setUserId(id)` and `window.TS.resetUserId()`, and dispatches a `topsort` DOM event (a `CustomEvent` whose `detail` is the event data) on the element for every event it queues.
 
@@ -168,6 +169,25 @@ You also need to provide the details of the purchased items using the `data-ts-i
 ```
 
 **Note:** The attribute value must be a valid JSON string. Ensure that you properly escape any quotes within the string.
+
+### Invalid purchase items
+
+The API rejects a whole purchase when one of its items breaks a rule, so the library checks each item first. An item needs a non-empty `product` and a `price` of 0 or more. `quantity` is optional (the API counts a missing one as 1), but when given it must be a whole number of at least 1. Numbers can also be given as strings such as `"23.99"`: the library sends them as numbers, and sends a numeric `product` as a string, since the API rejects the whole purchase otherwise. A numeric `product` must be a whole number up to `Number.MAX_SAFE_INTEGER`, because JavaScript rounds larger ones: write longer IDs as strings.
+
+* An item that breaks a rule is left out and the rest of the purchase is sent. The library logs a `console.warn` that names the item and the field, and calls `onEventsDiscarded("INVALID_ITEM", count)` with the number of items left out. The purchase itself is still delivered.
+* An item with a `price` of 0, such as a gift, is left out without a warning.
+* When no item is left to send, or `data-ts-items` is not a JSON array, the purchase is not sent. The library logs a `console.warn` and calls `onEventsDiscarded("INVALID_EVENT", 1)`.
+
+```js
+window.TS = {
+  token: "<YOUR-TOPSORT-API-KEY>",
+  onEventsDiscarded(reason, count) {
+    myMonitoring.count(`topsort.${reason}`, count);
+  },
+};
+```
+
+Each purchase is reported once per page, like the event itself. Errors thrown by `onEventsDiscarded` are logged and do not stop the library.
 
 ## 9. Advanced Usage
 

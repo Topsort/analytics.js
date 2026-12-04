@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@topsort/sdk':
-        specifier: 0.6.2
-        version: 0.6.2
+        specifier: 0.6.3
+        version: 0.6.3
     devDependencies:
       '@biomejs/biome':
         specifier: 2.5.15
@@ -335,8 +335,8 @@ packages:
     peerDependencies:
       size-limit: 14.3.0
 
-  '@topsort/sdk@0.6.2':
-    resolution: {integrity: sha512-bgtalEsZiNTC13zqKNVTcnFiSCPgSDfDgm6Ytu/YwXsA6r2vreY8UA20AKJbVNRg6TV7XnjPDK0anMkVPS3UTw==}
+  '@topsort/sdk@0.6.3':
+    resolution: {integrity: sha512-jC+ibh7clqQaS3NDwZ1np8qeH8GCvS3z0wnDC+ryQb4Y4YzRcJyGqsq/WoYmyUl9lHAHE4o0G7g+Z/hhg/kGqA==}
 
   '@types/body-parser@2.2.0':
     resolution: {integrity: sha512-2xqOfKcCjEVvPzOqRa3Db4+CzY45+urO0ib+EvtV5G8z2SRhjVsEI8C6fXZjd0gLEszk27Z3UTpSgTI5Nh5QTg==}
@@ -1546,7 +1546,7 @@ snapshots:
     dependencies:
       size-limit: 14.3.0
 
-  '@topsort/sdk@0.6.2': {}
+  '@topsort/sdk@0.6.3': {}
 
   '@types/body-parser@2.2.0':
     dependencies:

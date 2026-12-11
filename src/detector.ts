@@ -161,7 +161,8 @@ function getApiPayload(event: ProductEvent): TopsortEvent {
                 typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
               return {
                 productId: e.product,
-                quantity: e.quantity,
+                // The SDK types it as required, but the API takes a missing quantity as 1.
+                quantity: e.quantity as number,
                 unitPrice: e.price,
                 ...(vendorId ? { vendorId } : {}),
               };
@@ -226,7 +227,7 @@ export type EventType = "Click" | "Purchase" | "Impression" | "Render";
 
 interface Purchase {
   product: string;
-  quantity: number;
+  quantity?: number;
   price: number;
   vendorId?: string;
 }
@@ -246,19 +247,27 @@ interface ProductEvent {
   dspMetadata?: Record<string, string>;
 }
 
-function logEvent(info: ProductEvent, node: Node) {
-  const id = getId(info);
+// Records an event key, returning false when it was already seen.
+function markSeen(id: string): boolean {
   if (seenEvents.has(id)) {
-    return;
+    return false;
   }
   seenEvents.add(id);
   seenEvents = truncateSet(seenEvents, MAX_EVENTS_SIZE);
+  return true;
+}
+
+function logEvent(info: ProductEvent, node: Node): boolean {
+  if (!markSeen(getId(info))) {
+    return false;
+  }
   queue.append(info);
 
   // Raise a custom event, so that clients can trigger their own logic.
   // One concrete use of this is for testing purposes.
   const event = new CustomEvent("topsort", { bubbles: true, detail: info });
   node.dispatchEvent(event);
+  return true;
 }
 
 function getId(event: ProductEvent): string {
@@ -301,10 +310,88 @@ function getEvent(type: EventType, node: HTMLElement): ProductEvent {
     id: generateId(),
     uid: getEventUserId(),
   };
-  if (type === "Purchase") {
-    event.items = JSON.parse(node.dataset.tsItems || "[]");
-  }
   return event;
+}
+
+type DiscardReason = "INVALID_EVENT" | "INVALID_ITEM";
+
+function reportDiscard(reason: DiscardReason, count: number, problems: string[]): void {
+  console.warn(`[Topsort] Purchase ${reason}: ${problems.join("; ")}`);
+  try {
+    window.TS.onEventsDiscarded?.(reason, count);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+// A finite number, or a string holding one; anything else is NaN. Infinity would be sent as null.
+function num(value: unknown): number {
+  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? +value : NaN;
+  return Number.isFinite(n) ? n : NaN;
+}
+
+// The field of a purchase item that breaks the API's rules, if any. The API rejects the whole
+// purchase for one such item. A price of 0 (a gift) passes here; the caller leaves it out. The
+// quantity is optional: the API takes a missing one as 1. A numeric product beyond the safe
+// integer range was already rounded by JSON.parse, so it would be sent as another product.
+function invalidField(item: any): string | undefined {
+  if (!(Number.isSafeInteger(item?.product) || item?.product?.trim?.())) {
+    return "product";
+  }
+  if (!(num(item.price) >= 0)) {
+    return "price";
+  }
+  if (item.quantity == null) {
+    return undefined;
+  }
+  const quantity = num(item.quantity);
+  return Number.isInteger(quantity) && quantity >= 1 ? undefined : "quantity";
+}
+
+// The item in the types the API decodes: it rejects the whole purchase for a string price or
+// quantity, or a numeric product ID.
+function toApiItem(item: any): Purchase {
+  const { quantity, ...rest } = item;
+  return {
+    ...rest,
+    product: String(item.product),
+    price: num(item.price),
+    ...(quantity == null ? {} : { quantity: num(quantity) }),
+  };
+}
+
+// Sends what can be sent of a purchase. Invalid items are left out and reported, gifts are left
+// out silently, and a purchase with nothing left is not sent, since the API would reject it.
+function logPurchase(node: HTMLElement): void {
+  const event = getEvent("Purchase", node);
+  const raw = node.dataset.tsItems || "[]";
+  const items: Purchase[] = [];
+  const problems: string[] = [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {}
+  if (Array.isArray(parsed)) {
+    parsed.forEach((item, index) => {
+      const field = invalidField(item);
+      if (field) {
+        const product = item?.product == null ? "" : ` (${item.product})`;
+        problems.push(`items[${index}]${product}: ${field}`);
+      } else if (num(item.price) > 0) {
+        items.push(toApiItem(item));
+      }
+    });
+  } else {
+    problems.push("data-ts-items is not a JSON array");
+  }
+  if (items.length) {
+    event.items = items;
+    if (logEvent(event, node) && problems.length) {
+      reportDiscard("INVALID_ITEM", problems.length, problems);
+    }
+  } else if (markSeen(`${event.page}-Purchase-invalid-${raw}`)) {
+    reportDiscard("INVALID_EVENT", 1, problems.length ? problems : ["no item has a price above 0"]);
+  }
 }
 
 function interactionHandler(event: Event): void {
@@ -528,7 +615,7 @@ function processChild(node: HTMLElement) {
     }
     addClickHandler(node);
   } else {
-    logEvent(getEvent("Purchase", node), node);
+    logPurchase(node);
   }
 }
 

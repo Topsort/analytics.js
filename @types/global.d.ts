@@ -13,6 +13,7 @@ declare global {
       gatedImpressions?: boolean;
       offsiteClicks?: boolean;
       getLandingProductId?: (landingUrl: URL) => string | number | undefined;
+      onEventsDiscarded?: (reason: "INVALID_EVENT" | "INVALID_ITEM", count: number) => void;
     };
     testId?: string;
     MozMutationObserver: MutationObserver;

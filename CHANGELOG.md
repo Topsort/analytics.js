@@ -6,6 +6,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 We follow the format used by [Open Telemetry](https://github.com/open-telemetry/opentelemetry-python/blob/main/CHANGELOG.md).
 
+## Version 2.13.1 (2026-12-14)
+
+### Fixed
+
+- The `tsuid` user ID cookie is set on the root path (`path=/`). It was written without a path, so the browser scoped it to the folder of the first page visited (for example `/producto`), and pages outside that folder created a second ID. Clicks and impressions on product pages then carried a different `opaqueUserId` than purchases, so purchases were not attributed. A cookie left on a narrower path is moved to the root path the next time the library reads it, keeping its ID, and `resetUserId` clears the cookie on both paths ([#511](https://github.com/Topsort/analytics.js/pull/511))
+- README: where the `tsuid` cookie is stored ([#511](https://github.com/Topsort/analytics.js/pull/511))
+
 ## Version 2.13.0 (2026-12-02)
 
 ### Added

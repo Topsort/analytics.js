@@ -60,17 +60,72 @@ describe("tsuid cookie path", () => {
     expect(tsuidValues()).toEqual(["old-id"]);
   });
 
-  test("keeps a single cookie when both a scoped and a root cookie exist", async () => {
+  test("keeps the root cookie when both a scoped and a root cookie exist", async () => {
     document.cookie = "tsuid=root-id;max-age=31536000;path=/";
     document.cookie = "tsuid=scoped-id;max-age=31536000";
     expect(tsuidValues()).toHaveLength(2);
 
     await import("./detector");
-    const userId = window.TS.getUserId?.();
+    expect(window.TS.getUserId?.()).toBe("root-id");
 
-    expect(tsuidValues()).toEqual([userId]);
+    expect(tsuidValues()).toEqual(["root-id"]);
     window.history.replaceState({}, "", "/carrito");
-    expect(tsuidValues()).toEqual([userId]);
+    expect(tsuidValues()).toEqual(["root-id"]);
+  });
+
+  test("never rewrites an existing root cookie, so its expiry stays fixed", async () => {
+    document.cookie = "tsuid=root-id;max-age=31536000;path=/";
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+    const writes: string[] = [];
+    const set = vi.spyOn(document, "cookie", "set").mockImplementation((value: string) => {
+      writes.push(value);
+      cookie?.set?.call(document, value);
+    });
+
+    await import("./detector");
+    expect(window.TS.getUserId?.()).toBe("root-id");
+    set.mockRestore();
+
+    expect(writes.filter((w) => w.startsWith("tsuid=root-id"))).toEqual([]);
+    expect(tsuidValues()).toEqual(["root-id"]);
+  });
+
+  test("moves a cookie scoped to a folder higher up than the page folder", async () => {
+    window.history.replaceState({}, "", "/producto/x");
+    document.cookie = "tsuid=old-id;max-age=31536000";
+    window.history.replaceState({}, "", "/producto/salud/123");
+
+    await import("./detector");
+    expect(window.TS.getUserId?.()).toBe("old-id");
+
+    expect(tsuidValues()).toEqual(["old-id"]);
+    window.history.replaceState({}, "", "/carrito");
+    expect(tsuidValues()).toEqual(["old-id"]);
+  });
+
+  test("setUserId over a scoped cookie survives the next page load", async () => {
+    document.cookie = "tsuid=old-id;max-age=31536000";
+
+    await import("./detector");
+    window.TS.setUserId?.("custom-id");
+    expect(tsuidValues()).toEqual(["custom-id"]);
+
+    vi.resetModules();
+    window.TS = { token: "token" };
+    await import("./detector");
+    expect(window.TS.getUserId?.()).toBe("custom-id");
+  });
+
+  test("resetUserId replaces a cookie with a custom name", async () => {
+    window.TS = { token: "token", cookieName: "myid" };
+    await import("./detector");
+    const userId = window.TS.getUserId?.();
+    const newUserId = window.TS.resetUserId?.();
+
+    expect(newUserId).not.toBe(userId);
+    expect(document.cookie).toContain(`myid=${newUserId}`);
+    expect(document.cookie).not.toContain(`myid=${userId}`);
+    document.cookie = "myid=;max-age=0;path=/";
   });
 
   test("resetUserId replaces the root cookie", async () => {

@@ -72,7 +72,17 @@ function resetUserId(): string {
   return getUserId();
 }
 
-window.TS.setUserId = setUserIdCookie;
+// Purchases are attributed to earlier clicks and impressions by the same user ID, so an ID that
+// changes on login would cut every purchase off from the ads seen before it. Once the browser has
+// an ID, keep it; `resetUserId` is how a site switches to a new one.
+function setUserId(id: string): void {
+  if (globalUserId || getUserIdCookie()) {
+    return;
+  }
+  setUserIdCookie(id);
+}
+
+window.TS.setUserId = setUserId;
 if (typeof window.TS.getUserId !== "function") {
   window.TS.getUserId = getUserId;
 }

@@ -208,7 +208,7 @@ window.TS = {
 
 This configuration needs to be set *before* the library is loaded or imported.
 
-To keep the library's cookie-based ID instead, you can call `window.TS.setUserId("<id>")` to store your own ID in the cookie (named `tsuid` unless you set `cookieName`). It applies to events created after the call. If you provide `getUserId`, the cookie and `setUserId` are not used for event IDs.
+To keep the library's cookie-based ID instead, you can call `window.TS.setUserId("<id>")` to store your own ID in the cookie (named `tsuid` unless you set `cookieName`). It only takes effect when the browser has no user ID yet: once an ID exists, `setUserId` keeps it, so a user who logs in keeps the ID of their earlier renders, impressions and clicks, and their purchases are attributed to them. To start a new ID, for example on logout, call `window.TS.resetUserId()`: it replaces the ID with a new random one. If you provide `getUserId`, the cookie and `setUserId` are not used for event IDs.
 
 ### Offsite Ad Clicks
 

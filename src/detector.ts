@@ -52,7 +52,11 @@ function getUserId(): string {
   }
   const userId = getUserIdCookie();
   if (userId) {
-    globalUserId = userId;
+    // Earlier versions wrote the cookie without a path, so the browser scoped it to the
+    // folder of the first page visited (e.g. /producto) and other pages got a different id.
+    // Expire the copy at this page's default path and keep the id at the root path.
+    document.cookie = `${window.TS.cookieName || "tsuid"}=;max-age=0`;
+    setUserIdCookie(userId);
     return userId;
   }
   const newUserId = generateId();
@@ -63,12 +67,13 @@ function getUserId(): string {
 function setUserIdCookie(id: string): void {
   const cookieName = window.TS.cookieName || "tsuid";
   globalUserId = id;
-  document.cookie = `${cookieName}=${id};max-age=31536000`;
+  document.cookie = `${cookieName}=${id};max-age=31536000;path=/`;
 }
 
 function resetUserId(): string {
   globalUserId = undefined;
-  document.cookie = "tsuid=";
+  document.cookie = "tsuid=;max-age=0";
+  document.cookie = "tsuid=;max-age=0;path=/";
   return getUserId();
 }
 

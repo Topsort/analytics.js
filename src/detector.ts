@@ -54,16 +54,13 @@ function getUserId(): string {
   if (userId) {
     // Earlier versions wrote the cookie without a path, so the browser scoped it to the
     // folder of the first page visited (e.g. /producto) and other pages got a different id.
-    // The root cookie wins and is never rewritten, so its expiry stays fixed. A scoped
-    // cookie with no root cookie behind it moves to the root path.
+    // The root cookie's id wins, and a scoped cookie with no root cookie behind it moves to
+    // the root path. The same id is written back on every load because Safari caps cookies
+    // written from scripts at 7 days from the last write.
     expireFolderCookies();
-    const rootUserId = getUserIdCookie();
-    if (rootUserId) {
-      globalUserId = rootUserId;
-      return rootUserId;
-    }
-    setUserIdCookie(userId);
-    return userId;
+    const id = getUserIdCookie() || userId;
+    setUserIdCookie(id);
+    return id;
   }
   const newUserId = generateId();
   setUserIdCookie(newUserId);

@@ -73,7 +73,7 @@ describe("tsuid cookie path", () => {
     expect(tsuidValues()).toEqual(["root-id"]);
   });
 
-  test("never rewrites an existing root cookie, so its expiry stays fixed", async () => {
+  test("renews an existing root cookie with the same id", async () => {
     document.cookie = "tsuid=root-id;max-age=31536000;path=/";
     const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
     const writes: string[] = [];
@@ -86,7 +86,8 @@ describe("tsuid cookie path", () => {
     expect(window.TS.getUserId?.()).toBe("root-id");
     set.mockRestore();
 
-    expect(writes.filter((w) => w.startsWith("tsuid=root-id"))).toEqual([]);
+    const idWrites = writes.filter((w) => !w.startsWith("tsuid=;"));
+    expect(idWrites).toEqual(["tsuid=root-id;max-age=31536000;path=/"]);
     expect(tsuidValues()).toEqual(["root-id"]);
   });
 

@@ -191,7 +191,7 @@ The library attaches the most recently clicked sponsored bid in the current brow
 
 ### Overriding User ID
 
-By default, the library manages a user ID to track user sessions. It keeps the ID in the `tsuid` cookie for one year, set on the root path (`path=/`) so every page of the site reads the same ID. An existing cookie is never rewritten, so visits do not extend its expiry. A cookie left by an earlier version on a narrower path, such as `/producto`, is removed the next time the library reads it. Its ID moves to the root path, unless a root cookie already exists, in which case the root cookie's ID is kept. If you want to use your own user identification system, you can override the `getUserId` function in the `window.TS` configuration.
+By default, the library manages a user ID to track user sessions. It keeps the ID in the `tsuid` cookie, set on the root path (`path=/`) so every page of the site reads the same ID. Each page load writes the same ID back, so the cookie expires one year after the last visit. Safari caps cookies set by scripts at 7 days from the last write, so without this renewal returning Safari shoppers would get a new ID every week. A cookie left by an earlier version on a narrower path, such as `/producto`, is removed the next time the library reads it. Its ID moves to the root path, unless a root cookie already exists, in which case the root cookie's ID is kept. If you want to use your own user identification system, you can override the `getUserId` function in the `window.TS` configuration.
 
 Your custom `getUserId` function should return the user's ID as a string. You are responsible for generating and persisting the ID (e.g., in a cookie or local storage).
 

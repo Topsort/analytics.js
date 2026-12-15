@@ -6,6 +6,15 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 We follow the format used by [Open Telemetry](https://github.com/open-telemetry/opentelemetry-python/blob/main/CHANGELOG.md).
 
+## Version 2.13.1 (2026-12-15)
+
+### Fixed
+
+- The `tsuid` user ID cookie is set on the root path (`path=/`). It was written without a path, so the browser scoped it to the folder of the first page visited (for example `/producto`), and pages outside that folder created a second ID. Clicks and impressions on product pages then carried a different `opaqueUserId` than purchases, so purchases were not attributed ([#511](https://github.com/Topsort/analytics.js/pull/511))
+- A shopper's existing ID is kept. Copies of the cookie left on narrower paths by earlier versions are removed on every path the page matches. When a root cookie exists its ID wins, otherwise the old ID moves to the root path. `setUserId` and `resetUserId` remove those copies too, and `resetUserId` now honours `cookieName` ([#513](https://github.com/Topsort/analytics.js/pull/513))
+- The same ID is written back on each page load, so the cookie expires one year after the last visit and Safari, which caps cookies set by scripts at 7 days from the last write, keeps it for returning shoppers ([#513](https://github.com/Topsort/analytics.js/pull/513))
+- README: where the `tsuid` cookie is stored, which ID wins, and the rolling expiry ([#511](https://github.com/Topsort/analytics.js/pull/511), [#513](https://github.com/Topsort/analytics.js/pull/513))
+
 ## Version 2.13.0 (2026-12-02)
 
 ### Added

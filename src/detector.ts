@@ -54,10 +54,13 @@ function getUserId(): string {
   if (userId) {
     // Earlier versions wrote the cookie without a path, so the browser scoped it to the
     // folder of the first page visited (e.g. /producto) and other pages got a different id.
-    // Expire the copy at this page's default path and keep the id at the root path.
-    document.cookie = `${window.TS.cookieName || "tsuid"}=;max-age=0`;
-    setUserIdCookie(userId);
-    return userId;
+    // The root cookie's id wins, and a scoped cookie with no root cookie behind it moves to
+    // the root path. The same id is written back on every load because Safari caps cookies
+    // written from scripts at 7 days from the last write.
+    expireFolderCookies();
+    const id = getUserIdCookie() || userId;
+    setUserIdCookie(id);
+    return id;
   }
   const newUserId = generateId();
   setUserIdCookie(newUserId);
@@ -67,14 +70,28 @@ function getUserId(): string {
 function setUserIdCookie(id: string): void {
   const cookieName = window.TS.cookieName || "tsuid";
   globalUserId = id;
+  expireFolderCookies();
   document.cookie = `${cookieName}=${id};max-age=31536000;path=/`;
 }
 
 function resetUserId(): string {
   globalUserId = undefined;
-  document.cookie = "tsuid=;max-age=0";
-  document.cookie = "tsuid=;max-age=0;path=/";
+  expireFolderCookies();
+  document.cookie = `${window.TS.cookieName || "tsuid"}=;max-age=0;path=/`;
   return getUserId();
+}
+
+// Expires the user ID cookie on every path this page matches except the root, e.g.
+// /producto and /producto/123 for /producto/123, where a cookie written without a path may live.
+function expireFolderCookies(): void {
+  const cookieName = window.TS.cookieName || "tsuid";
+  const segments = window.location.pathname.split("/").slice(1);
+  for (let i = 1; i <= segments.length; i++) {
+    const path = `/${segments.slice(0, i).join("/")}`;
+    if (path !== "/") {
+      document.cookie = `${cookieName}=;max-age=0;path=${path}`;
+    }
+  }
 }
 
 window.TS.setUserId = setUserIdCookie;

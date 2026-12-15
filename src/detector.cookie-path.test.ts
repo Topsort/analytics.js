@@ -103,6 +103,28 @@ describe("tsuid cookie path", () => {
     expect(tsuidValues()).toEqual(["old-id"]);
   });
 
+  test("moves a scoped cookie when the page path equals the cookie folder", async () => {
+    document.cookie = "tsuid=root-id;max-age=31536000;path=/";
+    document.cookie = "tsuid=scoped-id;max-age=31536000";
+    window.history.replaceState({}, "", "/producto");
+    expect(tsuidValues()).toEqual(["scoped-id", "root-id"]);
+
+    await import("./detector");
+    expect(window.TS.getUserId?.()).toBe("root-id");
+
+    expect(tsuidValues()).toEqual(["root-id"]);
+  });
+
+  test("keeps the root cookie on the home page", async () => {
+    document.cookie = "tsuid=root-id;max-age=31536000;path=/";
+    window.history.replaceState({}, "", "/");
+
+    await import("./detector");
+    expect(window.TS.getUserId?.()).toBe("root-id");
+
+    expect(tsuidValues()).toEqual(["root-id"]);
+  });
+
   test("setUserId over a scoped cookie survives the next page load", async () => {
     document.cookie = "tsuid=old-id;max-age=31536000";
 

@@ -84,13 +84,16 @@ function resetUserId(): string {
   return getUserId();
 }
 
-// Expires the user ID cookie on every folder above this page except the root, e.g.
-// /producto for /producto/123, where a cookie written without a path may live.
+// Expires the user ID cookie on every path this page matches except the root, e.g.
+// /producto and /producto/123 for /producto/123, where a cookie written without a path may live.
 function expireFolderCookies(): void {
   const cookieName = window.TS.cookieName || "tsuid";
-  const folders = window.location.pathname.split("/").slice(1, -1);
-  for (let i = 1; i <= folders.length; i++) {
-    document.cookie = `${cookieName}=;max-age=0;path=/${folders.slice(0, i).join("/")}`;
+  const segments = window.location.pathname.split("/").slice(1);
+  for (let i = 1; i <= segments.length; i++) {
+    const path = `/${segments.slice(0, i).join("/")}`;
+    if (path !== "/") {
+      document.cookie = `${cookieName}=;max-age=0;path=${path}`;
+    }
   }
 }
 
